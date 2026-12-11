@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>胡桃夹子 · 圣诞立体绘本</title>
+<meta name="description" content="复古英伦水彩立体绘本音乐盒：180° 翻书弹出《胡桃夹子》五重奏小动物乐队与星光冰湖小天鹅，真实乐器高清采样实时合奏。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%236e1d24%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%226%22 fill=%22%23e8c36c%22/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<style>
+  :root { --ink:#faf2e2; --gold:#e8c36c; --paper:#fbf4e6; --dark:#3d251e; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; overflow:hidden; }
+  body {
+    font-family:"Songti SC","Noto Serif SC","STSong",serif;
+    color:var(--ink); background:#0d1428;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+
+  /* 顶部极克制悬浮条（无大标题、无 AI 模板文案、无 backdrop-filter 掉帧模糊！） */
+  .top {
+    position:fixed; top:max(14px, env(safe-area-inset-top)); left:16px; right:16px;
+    display:flex; justify-content:space-between; align-items:center; gap:8px; z-index:4;
+    pointer-events:none;
+  }
+  .top > * { pointer-events:auto; }
+  .chap {
+    display:flex; align-items:center; gap:8px;
+    background:rgba(20,16,28,.62); border:1px solid rgba(232,195,108,.34);
+    border-radius:999px; padding:5px 10px 5px 12px; font-size:12.5px; letter-spacing:.08em;
+    transition:opacity .4s;
+  }
+  .chap-name { color:var(--ink); font-weight:600; white-space:nowrap; }
+  .dots { display:flex; gap:3px; margin-left:2px; }
+  .dots button {
+    border:0; background:rgba(255,245,220,.12); color:rgba(250,242,226,.7);
+    font-size:10.5px; font-family:Georgia,serif; min-width:22px; height:22px;
+    border-radius:50%; transition:background .2s, color .2s;
+  }
+  .dots button.on { background:var(--gold); color:#321b18; font-weight:700; }
+  body.closed .chap { opacity:0; pointer-events:none; }
+
+  .top-btns { display:flex; gap:6px; }
+  .pill {
+    background:rgba(20,16,28,.62); border:1px solid rgba(232,195,108,.34);
+    border-radius:999px; padding:5px 12px; font-size:12px; letter-spacing:.08em;
+    color:var(--ink); transition:background .2s, border-color .2s;
+  }
+  .pill:hover { background:rgba(38,26,34,.82); border-color:var(--gold); }
+
+  /* 闭书状态：仅底部一枚轻盈烫金提示胶囊（把 90% 画面留给精装封面！） */
+  .open-cta {
+    position:fixed; left:0; right:0; bottom:max(34px, env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; align-items:center; gap:8px; z-index:5;
+    transition:opacity .45s, transform .45s;
+  }
+  .open-btn {
+    border:1.5px solid var(--gold); background:#6e1d24; color:#fdf4df;
+    border-radius:999px; padding:11px 28px; font-size:15px; font-weight:600; letter-spacing:.16em;
+    box-shadow:0 12px 28px -8px rgba(8,4,10,.78); transition:transform .2s;
+  }
+  .open-btn:hover { transform:translateY(-2px) scale(1.02); }
+  .open-cta small { font-size:11.5px; opacity:.72; letter-spacing:.1em; text-shadow:0 1px 8px rgba(0,0,0,.7); }
+  body:not(.closed) .open-cta { opacity:0; transform:translateY(22px); pointer-events:none; }
+
+  /* 底部极轻盈透明悬浮区：仅 5 枚真实水彩小圆章（砍掉占屏白色大面板！） */
+  .bottom {
+    position:fixed; left:12px; right:12px; bottom:max(14px, env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; align-items:center; gap:8px; z-index:4;
+    pointer-events:none; transition:opacity .45s, transform .45s;
+  }
+  body.closed .bottom { opacity:0; transform:translateY(26px); }
+
+  .whisper {
+    font-size:11.5px; letter-spacing:.06em; color:#fae8c2;
+    background:rgba(18,14,24,.68); border:1px solid rgba(232,195,108,.26);
+    padding:4px 12px; border-radius:999px; opacity:0; transform:translateY(4px);
+    transition:opacity .3s, transform .3s; max-width:92vw; text-align:center;
+  }
+  .whisper.show { opacity:1; transform:translateY(0); }
+
+  .solo-bar {
+    display:none; gap:8px; pointer-events:auto;
+  }
+  body.solo-mode .solo-bar { display:flex; }
+  .solo-pill {
+    background:#6e1d24; border:1.5px solid var(--gold); color:#fdf4df;
+    border-radius:999px; padding:6px 14px; font-size:12px; letter-spacing:.08em;
+    box-shadow:0 6px 18px -6px rgba(0,0,0,.6);
+  }
+  .solo-pill.sec { background:rgba(20,16,28,.72); border-color:rgba(232,195,108,.45); }
+
+  .medallions {
+    display:flex; justify-content:center; gap:14px; pointer-events:auto;
+    padding:6px 14px; border-radius:999px;
+    background:rgba(18,15,26,.46); border:1px solid rgba(232,195,108,.22);
+  }
+  @media (max-width:460px) { .medallions { gap:9px; padding:6px 10px; } }
+  .med {
+    border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:2px;
+    transition:transform .16s, opacity .22s;
+  }
+  .med .ring { position:relative; width:46px; height:46px; display:block; transition:transform .12s; }
+  @media (max-width:460px) { .med .ring { width:42px; height:42px; } }
+  .med img {
+    width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;
+    border:2px solid var(--gold); box-shadow:0 4px 14px -4px rgba(0,0,0,.65);
+    transition:filter .25s, border-color .25s, box-shadow .2s;
+  }
+  .med.hit .ring { transform:scale(1.09); }
+  .med.hit img { box-shadow:0 0 0 2.5px rgba(245,212,126,.65), 0 4px 14px -4px rgba(0,0,0,.65); }
+  .med .zz {
+    position:absolute; top:-3px; right:-4px; font-style:italic; font-weight:700;
+    font-size:10px; background:#3a2824; color:#f6dfb0; border:1px solid rgba(232,195,108,.5);
+    border-radius:8px; padding:0 4px; opacity:0; transform:scale(.6); transition:opacity .2s, transform .2s;
+  }
+  .med b { font-size:11px; font-weight:600; color:#fbf2df; text-shadow:0 1px 6px rgba(0,0,0,.8); margin-top:1px; }
+  .med small { font-size:9.5px; color:rgba(248,236,210,.68); text-shadow:0 1px 6px rgba(0,0,0,.8); }
+  .med.off { opacity:.52; transform:scale(.93); }
+  .med.off img { filter:sepia(.55) saturate(.45) brightness(.82); border-color:rgba(210,190,160,.45); }
+  .med.off .zz { opacity:1; transform:scale(1); }
+  .med.solo img { border-color:#fff0be; box-shadow:0 0 0 3px var(--gold), 0 6px 18px -4px rgba(0,0,0,.75); }
+
+  /* 舞台曲名徽牌：烫金书签式匾额，贴合纸艺舞台气质（H 净屏录屏保留，合书/弹窗自动隐藏） */
+  .song-plaque {
+    --sp-accent:#f3d58d; --sp-sub:rgba(247,229,184,.88); --sp-tint:rgba(16,12,18,.44);
+    --sp-tx:-50%;
+    position:fixed; top:12px; left:50%; transform:translate(var(--sp-tx), 0);
+    z-index:22; pointer-events:none; text-align:center;
+    padding:10px 38px 11px;
+    font-family:"Songti SC", "Noto Serif SC", Georgia, serif;
+    background:radial-gradient(closest-side, var(--sp-tint) 0%, rgba(16,12,18,.14) 62%, rgba(16,12,18,0) 100%);
+    transition:opacity .42s ease, transform .42s ease;
+  }
+  .song-plaque::before,
+  .song-plaque::after {
+    content:""; display:block; height:1px; margin:0 auto;
+    background:linear-gradient(90deg, transparent, var(--sp-accent), transparent);
+    opacity:.48;
+  }
+  .song-plaque::before { width:72%; margin-bottom:5px; }
+  .song-plaque::after { width:56%; margin-top:5px; }
+  .sp-eyebrow {
+    font-size:10px; line-height:1.2; letter-spacing:.22em; white-space:nowrap;
+    color:var(--sp-accent); opacity:.92; text-transform:uppercase;
+    text-shadow:0 1px 6px rgba(0,0,0,.82);
+  }
+  .sp-title-row {
+    display:flex; align-items:center; justify-content:center; gap:9px;
+    margin:3px 0 2px;
+  }
+  .sp-orn { font-size:9px; color:var(--sp-accent); opacity:.82; }
+  .sp-zh {
+    font-size:clamp(16px, 2.2vw, 20px); font-weight:700; line-height:1.2;
+    letter-spacing:.18em; color:var(--ink); white-space:nowrap;
+    text-shadow:0 2px 10px rgba(0,0,0,.85), 0 0 18px rgba(0,0,0,.5);
+  }
+  .sp-rule {
+    width:92px; height:1px; margin:3px auto 3px; opacity:.45;
+    background:linear-gradient(90deg, transparent, var(--sp-accent), transparent);
+  }
+  .sp-sub {
+    font-size:9px; line-height:1.2; letter-spacing:.19em;
+    color:var(--sp-sub); text-transform:uppercase; white-space:nowrap;
+    text-shadow:0 1px 6px rgba(0,0,0,.82);
+  }
+  .song-plaque[data-track="sugarplum"] {
+    --sp-accent:#f3d58d; --sp-sub:rgba(247,229,184,.88); --sp-tint:rgba(22,14,24,.46);
+  }
+  .song-plaque[data-track="flowers"] {
+    --sp-accent:#f5bcc7; --sp-sub:rgba(250,226,222,.9); --sp-tint:rgba(36,18,22,.42);
+  }
+  .song-plaque[data-track="march"] {
+    --sp-accent:#edd082; --sp-sub:rgba(235,232,204,.88); --sp-tint:rgba(15,23,19,.44);
+  }
+  .song-plaque[data-track="trepak"] {
+    --sp-accent:#f5ac74; --sp-sub:rgba(251,226,200,.9); --sp-tint:rgba(30,13,13,.46);
+  }
+  .song-plaque.switching { opacity:.06; transform:translate(var(--sp-tx), -4px); }
+  .pill.is-off { border-color:rgba(156,178,224,.55); background:rgba(16,24,44,.76); color:#dce8ff; }
+
+  @media (min-width:901px) and (min-aspect-ratio:1/1) {
+    .song-plaque {
+      --sp-tx:0px; left:16px; top:56px; text-align:left;
+      padding:6px 18px 6px 12px;
+      border-left:2px solid var(--sp-accent);
+      background:linear-gradient(90deg, var(--sp-tint) 0%, rgba(16,12,18,.16) 65%, rgba(16,12,18,0) 100%);
+    }
+    .song-plaque::before, .song-plaque::after { display:none; }
+    .sp-eyebrow { font-size:9px; letter-spacing:.12em; }
+    .sp-title-row { justify-content:flex-start; gap:7px; }
+    .sp-zh { font-size:15px; letter-spacing:.14em; }
+    .sp-sub { font-size:8px; letter-spacing:.13em; }
+    .sp-rule { margin:3px 0 3px; width:76px; background:linear-gradient(90deg, var(--sp-accent), transparent); }
+    body.clean .song-plaque { top:22px; left:24px; }
+  }
+  @media (max-width:900px) {
+    .song-plaque { top:50px; padding:8px 34px 9px; }
+  }
+  @media (max-aspect-ratio:4/5) {
+    body.clean .song-plaque { top:24px; padding:10px 42px 11px; }
+    body.clean .sp-zh { font-size:19px; }
+  }
+  body.closed .song-plaque,
+  body.postcard-open .song-plaque,
+  body.about-open .song-plaque { opacity:0 !important; pointer-events:none !important; transform:translate(var(--sp-tx), -8px); }
+
+  /* H 键录屏净屏模式：彻底隐去顶部与底部 UI，保留曲名徽牌、明信片弹窗与全部快捷键运镜！ */
+  body.clean .top,
+  body.clean .open-cta,
+  body.clean .bottom { opacity:0 !important; pointer-events:none !important; }
+
+  /* 弹窗（节目单 & 3:4 圣诞明信片留念） */
+  .modal {
+    position:fixed; inset:0; background:rgba(10,8,16,.72);
+    display:none; place-items:center; z-index:10; padding:18px;
+  }
+  .modal.show { display:grid; }
+  .card {
+    background:var(--paper); color:var(--dark); border-radius:16px; padding:20px 22px;
+    max-width:410px; width:100%; font-size:13px; line-height:1.68;
+    border:1.5px solid #d7b46a; box-shadow:0 24px 60px -16px rgba(0,0,0,.75);
+  }
+  .card h2 { font-size:17px; margin-bottom:8px; color:#6e1d24; }
+  .card ul { list-style:none; margin:10px 0; display:grid; gap:5px; font-size:12.5px; }
+  .card .note { font-size:11.5px; opacity:.72; margin-top:10px; border-top:1px dashed rgba(90,50,30,.2); padding-top:8px; }
+  .card a { color:#6e1d24; text-decoration:underline; text-underline-offset:2px; }
+
+  .pc-box { display:flex; flex-direction:column; align-items:center; gap:12px; max-width:340px; width:100%; }
+  .pc-box img { width:100%; border-radius:10px; box-shadow:0 20px 54px -12px rgba(0,0,0,.85); border:1px solid rgba(232,195,108,.4); }
+  .pc-actions { display:flex; gap:10px; }
+  .pc-btn {
+    text-decoration:none; border:1.5px solid var(--gold); background:#6e1d24; color:#fdf4df;
+    border-radius:999px; padding:8px 20px; font-size:13px; letter-spacing:.08em;
+  }
+  .pc-btn.sec { background:rgba(24,18,28,.8); border-color:rgba(232,195,108,.4); }
+</style>
+</head>
+<body class="closed">
+<canvas id="c"></canvas>
+
+<div class="song-plaque" id="songPlaque" data-track="sugarplum" aria-live="polite">
+  <div class="sp-eyebrow" id="spEyebrow">ACT I · 柴可夫斯基《胡桃夹子》</div>
+  <div class="sp-title-row">
+    <span class="sp-orn" aria-hidden="true">✦</span>
+    <span class="sp-zh" id="spZh">糖梅仙子之舞</span>
+    <span class="sp-orn" aria-hidden="true">✦</span>
+  </div>
+  <div class="sp-rule" aria-hidden="true"></div>
+  <div class="sp-sub" id="spSub">DANCE OF THE SUGAR PLUM FAIRY</div>
+</div>
+
+<div class="top">
+  <div class="chap">
+    <span class="chap-name" id="chapLabel">I · 糖梅仙子之舞</span>
+    <div class="dots" id="chapDots"></div>
+  </div>
+  <div class="top-btns">
+    <button class="pill" id="lightBtn" title="开关舞台灯光 (L)">关灯</button>
+    <button class="pill" id="cardBtn" title="生成 3:4 圣诞明信片">明信片</button>
+    <button class="pill" id="aboutBtn">节目单</button>
+  </div>
+</div>
+
+<div class="open-cta">
+  <button class="open-btn" id="openBtn">轻翻绘本 · 开始演奏</button>
+  <small>轻点或滑动封面翻开 180° 立体书</small>
+</div>
+
+<div class="bottom">
+  <div class="whisper" id="whisper"></div>
+  <div class="solo-bar">
+    <button class="solo-pill" id="flipBtn">↺ 翻看背面彩蛋</button>
+    <button class="solo-pill sec" id="backBtn">返回全景</button>
+  </div>
+  <div class="medallions" id="medallions"></div>
+</div>
+
+<div class="modal" id="about"><div class="card">
+  <h2>胡桃夹子 · 圣诞立体绘本</h2>
+  <p>曲目选自柴可夫斯基 1892 年芭蕾舞剧《胡桃夹子》（公有领域），采用 5 种真实原声乐器采样（钢片琴、小提琴、长笛、大提琴、定音鼓）实时分轨合奏。</p>
+  <ul>
+    <li><b>戳乐手纸偶 / 点底部圆章</b>：让它后仰摸鱼休息或重新归队</li>
+    <li><b>双击任意乐手</b>：推进 Solo 特写，拖动或点「翻看背面」读手写小秘密</li>
+    <li><b>点冰湖舞者</b>：小天鹅 / 胡桃夹子熊 / 小企鹅触发芭蕾旋转大跳</li>
+    <li><b>右下微卷折角</b>：翻页切换 4 幕布景与曲目（支持键盘 1–4）</li>
+    <li><b>右侧红金纸拉舌 / L 键 / 顶部开关灯</b>：一键切换满灯暖金与静谧冬夜月光</li>
+    <li><b>桌前黄铜发条</b>：点击上弦切换 0.85× / 1.0× / 1.18× 速度</li>
+    <li><b>猫头鹰指挥</b>：敲谱架暂停/继续，全员摸鱼时一键叫醒全队</li>
+  </ul>
+  <p class="note">录屏快捷键：<b>H</b> 净屏藏 UI · <b>O</b> 翻书 · <b>W</b> 西高地特写 · <b>F</b> 翻看背面彩蛋 · <b>D</b> 舞池近景 · <b>→ / 1–4</b> 翻页换幕 · <b>K</b> 拧发条 · <b>L</b> 拉纸舌 · <b>P</b> 出明信片。</p>
+  <p class="note" id="creditsNote">音源与开源署名：Fluid (R3) GM SoundFont — Frank Wen，预渲染样本来自 <a href="https://gleitz.github.io/midi-js-soundfonts/" target="_blank" rel="noopener noreferrer">MIDI.js Soundfonts</a>，基于 <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a> 许可，本站提取并本地打包了部分样本；3D 引擎 <a href="./vendor/LICENSE-three.txt" target="_blank" rel="noopener noreferrer">Three.js (MIT)</a>；完整声明见 <a href="./THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">第三方许可声明</a>。</p>
+</div></div>
+
+<div class="modal" id="postcard"><div class="pc-box">
+  <img id="cardImg" alt="胡桃夹子圣诞立体绘本明信片">
+  <div class="pc-actions">
+    <a class="pc-btn" id="cardDl" download="nutcracker-storybook.png">保存 3:4 明信片</a>
+    <button class="pc-btn sec" id="cardClose">返回书页</button>
+  </div>
+</div></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
